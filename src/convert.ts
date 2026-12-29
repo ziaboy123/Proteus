@@ -341,7 +341,7 @@ async function pdfTool(item: Loaded, o: Options, job: Job): Promise<Bytes> {
     case 'crop': return pdf.call('crop', [bytes, o.area, o.only], report) as Promise<Bytes>;
     case 'sign': return pdf.call('stamp', [bytes, o.stamps], report) as Promise<Bytes>;
     case 'form': return pdf.call('fill', [bytes, o.answers, o.fixed], report) as Promise<Bytes>;
-    case 'blackout': job.notes.add('The words are gone from the file, not just covered up. Its hidden details were removed too.'); return pdf.call('blackOut', [bytes, o.areas], report) as Promise<Bytes>;
+    case 'blackout': job.notes.add('The words are gone from the file, not just covered up. Its links, bookmarks and hidden details went too, because they can hold the same words.'); return pdf.call('blackOut', [bytes, o.areas], report) as Promise<Bytes>;
     case 'lock': return pdf.call('lock', [bytes, o.password], report) as Promise<Bytes>;
     case 'unlock': { if (item.lock === 'removed') return bytes; const out = await pdf.call('unlock', [bytes, o.password], report); if (!out) throw new Error('WRONG_PASSWORD'); return out as Bytes; }
     case 'watermark': return pdf.call('watermark', [bytes, o], report) as Promise<Bytes>;

@@ -19,6 +19,12 @@ fs.mkdirSync(out, { recursive: true });
 const keep = (name: string, data: Uint8Array | string) => { fs.writeFileSync(`${out}/${name}`, data); return data; };
 const open = (b: Uint8Array) => mupdf.Document.openDocument(b, 'a.pdf').asPDF()!;
 const words = (b: Uint8Array, page?: number) => { const d = open(b); return Array.from({ length: d.countPages() }, (_, i) => (page === undefined || page === i ? d.loadPage(i).toStructuredText('').asText() : '')).join('\n').replace(/\s+/g, ' '); };
+/** Every piece of text and every stream in a file, whether or not it ever shows. */
+const everything = (b: Uint8Array) => {
+  const d = open(b), out: string[] = [], walk = (o: mupdf.PDFObject) => { if (o.isString()) out.push(o.asString()); else if (o.isArray() || o.isDictionary()) o.forEach((v) => { if (!v.isIndirect()) walk(v); }); };
+  for (let i = 1; i < d.countObjects(); i++) { const o = d.newIndirect(i); walk(o.resolve()); if (o.isStream()) out.push(Buffer.from(o.readStream().asUint8Array()).toString('latin1')); }
+  return out;
+};
 const report = samples.report();
 keep('report.pdf', report);
 
@@ -130,7 +136,7 @@ test('form boxes can be read and filled in', () => {
 });
 
 test('blacked out words are really gone', () => {
-  const spots = edit.find(report, 'Kingfisher', quiet);
+  const { spots } = edit.find(report, 'Kingfisher', false, quiet);
   assert.equal(spots.length, 1);
   const out = edit.blackOut(report, spots, quiet);
   keep('blacked-out.pdf', out);
@@ -142,8 +148,25 @@ test('blacked out words are really gone', () => {
   assert.deepEqual([...p.rgba.slice(i, i + 3)], [0, 0, 0]);
 });
 
+test('words are found however they were typed', () => {
+  const file = samples.named(), places = (w: string, exact = false) => edit.find(file, w, exact, quiet).spots.length;
+  assert.deepEqual([places('kingfisher'), places('Kingfisher', true), places('KINGFISHER', true)], [9, 7, 1]);
+  assert.deepEqual(["O'Brien", 'O’BRIEN', 'renee', 'smith-jones', 'Nothing  to hide', 'K.ngfisher', 'fish(er'].map((w) => places(w)), [1, 1, 1, 1, 1, 0, 0]);
+  assert.deepEqual(edit.find(edit.join([{ bytes: report, title: 'a' }, { bytes: samples.scan(), title: 'b' }], quiet), 'Kingfisher', false, quiet).pictures, [open(report).countPages()]);
+});
+
+test('no copy of a blacked out word is left anywhere in the file', () => {
+  const file = samples.named(), out = edit.blackOut(file, edit.find(file, 'kingfisher', false, quiet).spots, quiet);
+  keep('blacked-out-name.pdf', out);
+  assert.match(everything(file).join('\n'), /kingfisher/i);
+  assert.deepEqual(everything(out).filter((s) => /k.?i.?n.?g.?f.?i.?s.?h.?e.?r/i.test(s)), []);
+  assert.match(words(out), /4 Elm Road[^]*O’Brien[^]*Nothing to hide here/);
+  assert.doesNotMatch(words(out), /first draft/);
+  assert.deepEqual(everything(edit.strip(file, quiet)).filter((s) => /All about/.test(s)), []);
+});
+
 test('a black box only takes the letters it covers', () => {
-  const [spot] = edit.find(report, 'Harbour survey', quiet), above = { ...spot, y: spot.y - 0.03, h: 0.03 + spot.h * 0.15 }, half = { ...spot, w: spot.w / 2 };
+  const [spot] = edit.find(report, 'Harbour survey', true, quiet).spots, above = { ...spot, y: spot.y - 0.03, h: 0.03 + spot.h * 0.15 }, half = { ...spot, w: spot.w / 2 };
   assert.match(words(edit.blackOut(report, [above], quiet)), /Harbour survey/);
   const cut = words(edit.blackOut(report, [half], quiet));
   assert.doesNotMatch(cut, /Harbour/);
@@ -200,6 +223,6 @@ test('words read off a scan are laid over it', () => {
   assert.equal(hasText(open(scan)), false);
   const read = edit.addWords(scan, [{ page: 0, words: [{ text: 'Harbour', x: 0.1, y: 0.07, w: 0.17, h: 0.03 }, { text: 'survey', x: 0.28, y: 0.07, w: 0.14, h: 0.03 }] }], quiet);
   assert.match(words(read), /Harbour survey/);
-  const [spot] = edit.find(read, 'survey', quiet);
+  const [spot] = edit.find(read, 'survey', false, quiet).spots;
   assert.ok(Math.abs(spot.x - 0.28) < 0.02 && Math.abs(spot.w - 0.14) < 0.03, JSON.stringify(spot));
 });

@@ -442,7 +442,7 @@ function Form({ items, run, back, swap }: PanelProps) {
 type Bar = Area & { id: number; page: number };
 
 function BlackOut({ items, run, back }: PanelProps) {
-  const { pages, why, version } = usePages(items[0]), [at, setAt] = useState(0), [bars, setBars] = useState<Bar[]>([]), [words, setWords] = useState(''), [said, setSaid] = useState('');
+  const { pages, why, version } = usePages(items[0]), [at, setAt] = useState(0), [bars, setBars] = useState<Bar[]>([]), [words, setWords] = useState(''), [exact, setExact] = useState(false), [said, setSaid] = useState('');
   const here = bars.filter((b) => b.page === at);
   const draw = (e: React.PointerEvent) => {
     if (e.button) return;
@@ -455,21 +455,27 @@ function BlackOut({ items, run, back }: PanelProps) {
     }, () => { if (last && (last.w < 0.006 || last.h < 0.004)) setBars((b) => b.filter((o) => o.id !== id)); });
   };
   const search = async () => {
-    if (!words.trim()) return;
+    const word = words.trim();
+    if (!word) return;
     setSaid('Looking');
     try {
-      const found = await pdf.call('find', [await read(items[0]), words.trim()]);
+      const { spots: found, pictures } = await pdf.call('find', [await read(items[0]), word, exact]), unread = pictures.map((p) => String(p + 1));
       setBars((b) => [...b, ...found.filter((f) => !b.some((o) => o.page === f.page && Math.abs(o.x - f.x) < 0.002 && Math.abs(o.y - f.y) < 0.002)).map((f) => ({ ...f, id: ++marks }))]);
       if (found.length) { setAt(found[0].page); setWords(''); }
-      setSaid(found.length ? `Covered "${words.trim()}" in ${found.length} ${found.length === 1 ? 'place' : 'places'}.` : `Couldn’t find "${words.trim()}". If this is a scan, drag a box over it instead.`);
+      setSaid([
+        found.length ? `Covered "${word}" in ${found.length} ${found.length === 1 ? 'place' : 'places'}.` : `Couldn’t find "${word}".`,
+        unread.length && (unread.length === pages?.length ? 'This is a scan, so drag a box over it instead.' : unread.length === 1 ? `Page ${unread[0]} is a picture, so check that one yourself.`
+          : `${unread.length > 6 ? `${unread.length} pages` : `Pages ${new Intl.ListFormat('en-GB').format(unread)}`} are pictures, so check those yourself.`),
+      ].filter(Boolean).join(' '));
     } catch { setSaid("That search didn’t work. Drag a box over it instead."); }
   };
   return (
     <Setup title="Black out text" go="Black it out" ready={bars.length > 0} onGo={() => run({ tool: 'blackout', areas: bars.map(({ page, x, y, w, h }) => ({ page, x, y, w, h })) })} back={back}
       about={why || 'Drag a box over anything you want gone. What’s underneath is deleted from the file, not just covered up.'}
       board={pages && <><Turner at={at} count={pages.length} onChange={setAt} /><div className="board drawing" style={fit(pages[at])} onPointerDown={draw}><Page at={at} size={pages[at]} width={wide()} version={version} />
-        {here.map((b) => <Frame key={b.id} area={b} label="Black box" className="cover" onChange={(a) => setBars((l) => l.map((o) => (o.id === b.id ? { ...o, ...a } : o)))} onRemove={() => setBars((l) => l.filter((o) => o.id !== b.id))} />)}</div></>}>
+        {here.filter((b) => b.x < 1 && b.y < 1 && b.x + b.w > 0 && b.y + b.h > 0).map((b) => <Frame key={b.id} area={b} label="Black box" className="cover" onChange={(a) => setBars((l) => l.map((o) => (o.id === b.id ? { ...o, ...a } : o)))} onRemove={() => setBars((l) => l.filter((o) => o.id !== b.id))} />)}</div></>}>
       <Field label="Or black out a word everywhere" hint={said}>{(id) => <div className="with"><input id={id} autoComplete="off" value={words} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void search(); } }} /><button type="button" className="small" disabled={!words.trim() || !pages} onClick={search}>Find it</button></div>}</Field>
+      <Tick label="Match capitals" on={exact} onChange={setExact} />
       {bars.length > 0 && <p className="sum" aria-live="polite">{bars.length} {bars.length === 1 ? 'box' : 'boxes'}{pages && pages.length > 1 ? `, ${here.length} on this page` : ''}. <button type="button" className="quiet" onClick={() => setBars([])}>Clear them</button></p>}
     </Setup>
   );

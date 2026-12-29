@@ -40,6 +40,37 @@ export const scan = () => {
   return photosToPdf([new Uint8Array(page.toPixmap(mupdf.Matrix.scale(z, z), mupdf.ColorSpace.DeviceRGB, false).asJPEG(80))], quiet);
 };
 
+/** One name in every place a PDF can keep it: written different ways, past the crop, on a layer that's switched off, and in the parts that never show. */
+export function named(): Uint8Array {
+  const doc = new mupdf.PDFDocument(), name = (s: string) => doc.newName(s), words = (s: string) => doc.newString(s), line = (y: number, s: string) => `BT /F 12 Tf 50 ${y} Td (${s}) Tj ET`;
+  const font = doc.addObject({ Type: name('Font'), Subtype: name('Type1'), BaseFont: name('Helvetica'), Encoding: name('WinAnsiEncoding') }), layer = doc.addObject({ Type: name('OCG'), Name: words('Draft') });
+  const drawing = [
+    line(800, 'Statement by Kingfisher'), line(780, 'KINGFISHER, 4 Elm Road'), line(760, 'kingfisher@example.com'),
+    '/Span <</ActualText (Kingfisher)>> BDC', line(740, 'Kingfisher'), 'EMC /Span /Tag BDC', line(720, 'Kingfisher'), 'EMC /OC /Draft BDC', line(700, 'Kingfisher, in the first draft'), 'EMC',
+    line(680, 'Mrs O\\222Brien and Ren\\351e Smith\\226Jones'), line(660, 'Nothing to hide here'), line(30, 'Kingfisher, past the edge'),
+  ].join('\n');
+  doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, { Font: { F: font }, Properties: { Draft: layer, Tag: doc.addObject({ ActualText: words('Kingfisher') }) } }, drawing));
+  const sheet = doc.findPage(0), box = doc.addObject({ Type: name('Annot'), Subtype: name('Widget'), FT: name('Tx'), F: 4, P: sheet, T: words('name'), V: words('Kingfisher'), DA: words('/F 12 Tf 0 g'), Rect: [50, 400, 300, 424] });
+  const root = doc.getTrailer().get('Root'), about = doc.addEmbeddedFile('kingfisher.txt', 'text/plain', text('All about Kingfisher'), new Date(), new Date(), false);
+  sheet.put('CropBox', [0, 60, 595, 842]);
+  sheet.put('Annots', [box]);
+  sheet.put('AF', [about]);
+  root.put('AF', [about]);
+  root.put('Names', { Dests: { Names: [words('kingfisher'), [sheet, name('Fit')]] } });
+  root.put('OCProperties', { OCGs: [layer], D: { OFF: [layer] } });
+  root.put('AcroForm', { Fields: [box], DR: { Font: { F: font } }, DA: words('/F 12 Tf 0 g'), XFA: doc.addStream('<name>Kingfisher</name>', {}) });
+  root.put('StructTreeRoot', { Type: name('StructTreeRoot'), K: doc.addObject({ Type: name('StructElem'), S: name('Figure'), Alt: words('Kingfisher by the river') }) });
+  doc.insertEmbeddedFile('kingfisher.txt', about);
+  doc.outlineIterator().insert({ title: 'Statement by Kingfisher', uri: '#page=1', open: true });
+  const page = doc.loadPage(0), note = page.createAnnotation('FreeText');
+  note.setRect([300, 200, 540, 230]);
+  note.setContents('Ask Kingfisher');
+  note.update();
+  page.createLink([50, 70, 220, 90], 'mailto:kingfisher@example.com');
+  for (const w of page.getWidgets()) w.update();
+  return new Uint8Array(doc.saveToBuffer('').asUint8Array());
+}
+
 export function form(): Uint8Array {
   const doc = new mupdf.PDFDocument(), font = doc.addSimpleFont(new mupdf.Font('Helvetica'), 'Latin');
   const page = doc.insertPage(-1, doc.addPage([0, 0, 400, 300], 0, { Font: { F: font } }, 'BT /F 12 Tf 30 250 Td (Name) Tj 0 -40 Td (Member) Tj 0 -40 Td (Boat) Tj ET')) ?? doc.findPage(0);

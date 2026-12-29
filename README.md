@@ -40,7 +40,7 @@ A few decisions worth knowing about:
 
 - **The browser enforces the privacy.** The security headers only let the page talk to its own site, so a mistake in the code couldn't send a file elsewhere. There are no analytics, no cookies and no outside requests.
 - **LibreOffice gets its own looser rule.** It builds code as it runs, which the page isn't allowed to do. That permission covers its own folder and nothing else.
-- **Blacking out deletes.** The letters and pixels under the box are removed from the file. It then checks that they've gone and that nothing beside them went too, and refuses to hand over the PDF if either is wrong.
+- **Blacking out deletes.** The letters and pixels under the box are removed from the file. Only the pages themselves are kept, because a bookmark, a link or a form can hold another copy of the same words. It then checks that they've gone and that nothing beside them went too, and refuses to hand over the PDF if either is wrong.
 - **Phones do without LibreOffice,** because they don't give a web page enough memory. Newer Office files still become PDFs there, with a slightly simpler layout. Older ones need a computer.
 
 ## Running it

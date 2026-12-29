@@ -285,23 +285,49 @@ export function fill(bytes: Uint8Array, answers: OnPage<{ index: number; value: 
 
 // ---- Private things ----
 
-export function find(bytes: Uint8Array, words: string, _report: Report): OnPage<Area>[] {
-  const doc = openPdf(bytes), out: OnPage<Area>[] = [];
+/** Opens a PDF with everything in view: comments and form answers become part of the page, and layers that are switched off are switched on. */
+function openAll(bytes: Uint8Array) {
+  const doc = openPdf(bytes);
+  doc.bake();
+  for (let i = 0, n = doc.countLayers(); i < n; i++) doc.setLayerVisible(i, true);
+  return doc;
+}
+
+/** Straight and curly quotes look the same to whoever is typing, and so do the different dashes and spaces. */
+const pattern = (words: string) => words.trim().replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  .replace(/['‘’ʼ`´]/g, "['‘’ʼ`´]").replace(/["“”„]/g, '["“”„]').replace(/[-‐‑‒–—−]/g, '[-‐‑‒–—−]').replace(/\s+/g, '[\\s\u00a0]+');
+
+/** How to read a page: what copying it out would give, or only what's really drawn. Words past a cropped edge are still in the file, so they count. */
+const reading = (copied: boolean) => (copied ? 'clip=no' : 'clip=no,ignore-actualtext');
+const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
+
+/** Everywhere some words appear. Capitals and accents only count when `exact`. Pages that are just a picture can't be searched, so they're listed too. */
+export function find(bytes: Uint8Array, words: string, exact: boolean, _report: Report): { spots: OnPage<Area>[]; pictures: number[] } {
+  const doc = openAll(bytes), spots: OnPage<Area>[] = [], pictures: number[] = [];
   for (let page = 0, n = doc.countPages(); page < n; page++) {
     const p = doc.loadPage(page), [x0, y0, x1, y1] = p.getBounds(), w = x1 - x0, h = y1 - y0;
-    for (const q of p.search(words, '').flat()) {
-      const a = Math.min(q[0], q[4]), b = Math.min(q[1], q[3]), c = Math.max(q[2], q[6]), d = Math.max(q[5], q[7]);
-      out.push({ page, x: (a - x0) / w, y: (b - y0) / h, w: (c - a) / w, h: (d - b) / h });
+    // A tag can make letters read as something else, so look at what's drawn as well as at what would be copied out.
+    for (const copied of [true, false]) {
+      const hits = p.toStructuredText(reading(copied)).search(pattern(words), exact ? 'regexp' : 'regexp,ignore-case,ignore-diacritics').flat();
+      if (hits.length >= 500) throw new Error('That is on one page too many times to count.'); // the engine stops there
+      for (const q of hits) {
+        const a = Math.min(q[0], q[4]), b = Math.min(q[1], q[3]), c = Math.max(q[2], q[6]), d = Math.max(q[5], q[7]), spot = { page, x: (a - x0) / w, y: (b - y0) / h, w: (c - a) / w, h: (d - b) / h };
+        if (!spots.some((o) => o.page === page && near(o.x, spot.x) && near(o.y, spot.y) && near(o.w, spot.w))) spots.push(spot);
+      }
     }
+    let letters = 0, picture = false;
+    p.toStructuredText('preserve-images').walk({ onChar(c) { if (c.trim()) letters++; }, onImageBlock() { picture = true; } });
+    if (picture && !letters) pictures.push(page);
   }
-  return out;
+  return { spots, pictures };
 }
 
 type Glyph = { c: string; box: mupdf.Rect };
 
-function glyphs(page: mupdf.Page): Glyph[] {
+/** The letters on a page: the ones really drawn, or the ones you'd get by copying them out, which a tag in the page can change. */
+function glyphs(page: mupdf.Page, copied = false): Glyph[] {
   const out: Glyph[] = [];
-  page.toStructuredText('').walk({
+  page.toStructuredText(reading(copied)).walk({
     onChar(c, _origin, _font, _size, q) {
       if (c.trim()) out.push({ c, box: [Math.min(q[0], q[4]), Math.min(q[1], q[3]), Math.max(q[2], q[6]), Math.max(q[5], q[7])] });
     },
@@ -333,9 +359,50 @@ const tally = (list: Glyph[]) => {
   return count;
 };
 
+/** A tag inside a page can say what its letters read as, and that's what gets copied out. It would still say it after the letters had gone, so these go too. */
+function dropTags(doc: Pdf) {
+  const keys = ['ActualText', 'Alt', 'E'], tag = /\/(?:ActualText|Alt|E)\s*(?:\((?:\\[^]|[^\\()])*\)|<[\da-fA-F\s]*>)/g;
+  const tidy = (ref: mupdf.PDFObject) => {
+    if (!ref.isStream()) return;
+    const bytes = ref.readStream().asUint8Array();
+    let before = '';
+    for (let i = 0; i < bytes.length; i += 8192) before += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const after = before.replace(tag, '');
+    if (after !== before) ref.writeStream(Uint8Array.from(after, (c) => c.charCodeAt(0)));
+  };
+  for (let i = 0, n = doc.countPages(); i < n; i++) {
+    const drawing = doc.findPage(i).get('Contents');
+    if (drawing.isArray()) drawing.forEach((part) => tidy(part)); else tidy(drawing);
+  }
+  for (let i = 1, n = doc.countObjects(); i < n; i++) {
+    const ref = doc.newIndirect(i);
+    if (!ref.isDictionary()) continue;
+    if (ref.get('Subtype').asName() === 'Form') tidy(ref);
+    for (const holder of [ref, ref.get('Resources')]) {
+      const list = holder.isDictionary() ? holder.get('Properties') : holder;
+      if (list.isDictionary()) list.forEach((t) => { if (t.isDictionary()) for (const key of keys) t.delete(key); });
+    }
+  }
+}
+
+/** The pages in a new file of their own. Bookmarks, links, form data and tags for screen readers can all hold another copy of the words, so none of them come along. */
+function justPages(doc: Pdf) {
+  const out = new mupdf.PDFDocument(), map = out.newGraftMap(), layers = doc.getTrailer().get('Root').get('OCProperties');
+  for (let i = 0, n = doc.countPages(); i < n; i++) {
+    const from = doc.findPage(i), page = out.newDictionary();
+    page.put('Type', out.newName('Page'));
+    for (const key of ['Contents', 'Resources', 'MediaBox', 'CropBox', 'Rotate', 'UserUnit', 'Group']) {
+      const value = from.getInheritable(key);
+      if (!value.isNull()) page.put(key, map.graftObject(value));
+    }
+    out.insertPage(-1, out.addObject(page));
+  }
+  if (!layers.isNull()) out.getTrailer().get('Root').put('OCProperties', map.graftObject(layers));
+  return out;
+}
+
 export function blackOut(bytes: Uint8Array, areas: OnPage<Area>[], report: Report) {
-  const doc = openPdf(bytes);
-  doc.bake(); // comments and form boxes can hold a second copy of the words, so make them part of the page first
+  const doc = openAll(bytes);
   const pages = [...new Set(areas.map((a) => a.page))], allowed = new Map<number, Map<string, number>>(), photos = new Set<string>(), shape = (ref: mupdf.PDFObject) => `${ref.get('Width')} ${ref.get('Height')}`;
   eachPicture(doc, (ref) => { if (isJpeg(ref)) photos.add(shape(ref)); });
   pages.forEach((at, i) => {
@@ -358,11 +425,13 @@ export function blackOut(bytes: Uint8Array, areas: OnPage<Area>[], report: Repor
   });
   // A photo that was touched comes back unpacked, which can make the file many times bigger.
   eachPicture(doc, (ref) => { if (!isJpeg(ref) && photos.has(shape(ref))) pack(doc, ref, 90); });
-  const out = strip(save(doc), report);
+  const clean = justPages(doc);
+  dropTags(clean);
+  const out = strip(save(clean), report);
 
   // Open the finished file again and make sure everything under the boxes really went.
-  const check = openPdf(out);
-  for (const at of pages) for (const [c, n] of tally(glyphs(check.loadPage(at)))) {
+  const check = openAll(out);
+  for (const at of pages) for (const [c, n] of tally(glyphs(check.loadPage(at), true))) {
     if (n > (allowed.get(at)!.get(c) ?? 0)) throw new Error('Some of that text could not be removed, so nothing was saved.');
   }
   return out;
@@ -425,11 +494,11 @@ function isJpeg(ref: mupdf.PDFObject) {
 export function strip(bytes: Uint8Array, _report: Report) {
   const doc = openPdf(bytes), trailer = doc.getTrailer(), root = trailer.get('Root');
   trailer.delete('Info');
-  for (const key of ['Metadata', 'PieceInfo', 'LastModified', 'SpiderInfo']) root.delete(key);
+  for (const key of ['Metadata', 'PieceInfo', 'LastModified', 'SpiderInfo', 'AF']) root.delete(key);
   for (const name of Object.keys(doc.getEmbeddedFiles())) doc.deleteEmbeddedFile(name);
   for (let i = 0, n = doc.countPages(); i < n; i++) {
     const page = doc.findPage(i), notes = page.get('Annots');
-    for (const key of ['Metadata', 'PieceInfo', 'LastModified', 'Thumb']) page.delete(key);
+    for (const key of ['Metadata', 'PieceInfo', 'LastModified', 'Thumb', 'AF']) page.delete(key);
     if (notes.isArray()) notes.forEach((a) => { if (a.get('Subtype').asName() !== 'Widget') for (const key of ['T', 'M', 'CreationDate', 'NM']) a.delete(key); });
   }
   for (let i = 1, n = doc.countObjects(); i < n; i++) {
