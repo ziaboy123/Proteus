@@ -35,8 +35,8 @@ main { padding: 0 clamp(12px, 2.4cqw, 32px); }
 .content { flex: 999 1 460px; min-width: 0; }
 @container (max-width: 560px) { .content { flex-basis: 100%; } .sheet { padding-left: 22px; padding-right: 22px; } }
 
-.title { font: 800 clamp(34px, 4.6cqw, 56px)/1 var(--display); font-stretch: 86%; text-wrap: balance; }
-.title.giant { max-width: 8em; font-size: clamp(50px, 8.4cqw, 108px); line-height: .95; letter-spacing: -.02em; }
+.title { font: 800 clamp(34px, 4.6cqw, 56px)/1.09 var(--display); font-stretch: 86%; text-wrap: balance; }
+.title.giant { max-width: 8em; font-size: clamp(50px, 8.4cqw, 108px); letter-spacing: -.02em; }
 .title.huge { font-size: clamp(38px, 6cqw, 76px); }
 .title.big { font-size: clamp(34px, 5cqw, 62px); }
 .sheet .minor { margin-top: 30px; font-size: 19px; font-weight: 700; }

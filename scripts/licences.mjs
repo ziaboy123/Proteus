@@ -4,12 +4,14 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..'), lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8')).packages;
 const line = '-'.repeat(78), texts = new Map(), named = [];
+/** The address MuPDF's package gives for itself asks for a password. */
+const better = { mupdf: 'https://github.com/ArtifexSoftware/mupdf' };
 
 for (const [where, pack] of Object.entries(lock)) {
   const name = where.split('node_modules/').pop();
   if (!where || pack.dev || pack.optional || name.startsWith('@types/') || name === 'undici-types') continue;
   const folder = path.join(root, where), about = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  const link = (about.repository?.url ?? about.repository ?? about.homepage ?? '').replace(/^git\+|^git:\/\/|\.git$/g, '').replace(/^github:/, 'https://github.com/').replace(/^(?=[\w-]+\/[\w-]+$)/, 'https://github.com/').replace(/^github\.com/, 'https://github.com');
+  const link = better[name] ?? (about.repository?.url ?? about.repository ?? about.homepage ?? '').replace(/^git\+|^git:\/\/|\.git$/g, '').replace(/^github:/, 'https://github.com/').replace(/^(?=[\w-]+\/[\w-]+$)/, 'https://github.com/').replace(/^github\.com/, 'https://github.com');
   const file = fs.readdirSync(folder).find((f) => /^licen[cs]e/i.test(f)), title = `${name} ${pack.version} (${pack.license})`;
   named.push(`${title}\n  ${link}`);
   if (!file) continue;
@@ -33,12 +35,13 @@ ${line}
 MuPDF, by Artifex Software (AGPL-3.0-or-later)
   Opens, draws and edits PDFs.
   https://mupdf.com
+  Source: https://github.com/ArtifexSoftware/mupdf
 
 LibreOffice, by The Document Foundation and its contributors (MPL-2.0)
   Converts Word, Excel and PowerPoint files. Compiled for browsers by the
   @matbee/libreoffice-converter project. It includes other open source code and
   fonts, each under its own licence, listed at:
-  https://www.libreoffice.org/about-us/licenses
+  https://www.libreoffice.org/licenses/
   Source: https://github.com/matbeedotcom/libreoffice-document-converter
           https://git.libreoffice.org/core
   Licence: https://www.mozilla.org/MPL/2.0/
