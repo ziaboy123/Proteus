@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/engines/
+public/licences.txt
+test-output/
+.DS_Store

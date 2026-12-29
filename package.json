@@ -1,0 +1,50 @@
+{
+  "name": "proteus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns any file into another, in the browser, without uploading it.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "engines": "node scripts/engines.mjs && node scripts/licences.mjs",
+    "dev": "npm run engines && vite",
+    "build": "npm run engines && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "npm run engines && vite build --mode test && node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/anybody": "^6.0.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource/caveat": "^6.0.1",
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/webp": "^1.5.0",
+    "@matbee/libreoffice-converter": "^2.7.2",
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "@tesseract.js-data/ita": "^1.0.0",
+    "@tesseract.js-data/nld": "^1.0.0",
+    "@tesseract.js-data/pol": "^1.0.0",
+    "@tesseract.js-data/por": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
+    "docx": "^9.22.0",
+    "fflate": "^0.8.4",
+    "gifenc": "^1.0.3",
+    "heic-to": "^1.6.7",
+    "marked": "^18.4.4",
+    "mupdf": "^1.28.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "utif2": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
