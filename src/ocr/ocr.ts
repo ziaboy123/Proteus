@@ -15,7 +15,7 @@ export const stopReading = () => { stops++; void running?.terminate(); running =
 
 /** Reads the words off pictures. Everything it needs comes from this site, and the pictures stay here. */
 export async function readPictures(pictures: Blob[], language: Language, report: Report): Promise<Reading[]> {
-  const { createWorker, OEM } = await import('tesseract.js'), base = `${location.origin}${import.meta.env.BASE_URL}engines/ocr`;
+  const { createWorker, OEM } = await import('tesseract.js'), base = `${location.origin}${import.meta.env.BASE_URL}${__ENGINES__.ocr}`.slice(0, -1);
   const before = stops;
   let at = 0;
   report('Getting ready to read', 0);

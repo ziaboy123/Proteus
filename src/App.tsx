@@ -363,7 +363,7 @@ function About() {
         <div>
           <p>Everything happens inside your browser, on your own device. There’s no upload, so there’s no copy of your file for anyone to keep, read or lose.</p>
           <p>Like any website, we can tell that someone visited the page. We can’t see your files, their names, or what’s in them.</p>
-          <p className={kept ? 'kept yes' : 'kept'}>{kept ? 'This device has what it needs to work offline now.' : 'It needs the internet once, to fetch itself.'} Word, Excel and PowerPoint files use a bigger converter, about 60 MB, which is fetched the first time you need it.</p>
+          <p className={kept ? 'kept yes' : 'kept'}>{kept ? 'This device has what it needs to work offline now.' : 'It needs the internet once, to fetch itself.'} Word, Excel and PowerPoint files use a bigger converter, about 50 MB, which is fetched the first time you need it.</p>
         </div>
       </section>
       <footer>

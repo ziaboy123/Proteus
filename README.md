@@ -31,7 +31,7 @@ The heavy lifting is done by engines compiled to WebAssembly, each in its own wo
 | Engine | Does |
 | --- | --- |
 | [MuPDF](https://mupdf.com) | Opening, drawing and editing PDFs and ebooks |
-| [LibreOffice](https://www.libreoffice.org) | Word, Excel and PowerPoint, old formats included. About 60 MB, only fetched when a file needs it |
+| [LibreOffice](https://www.libreoffice.org) | Word, Excel and PowerPoint, old formats included. About 50 MB, only fetched when a file needs it |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) | Reading the words off scans and photos, in 8 languages |
 | [libheif](https://github.com/strukturag/libheif) | iPhone photos |
 | libaom and libwebp, from [jSquash](https://github.com/jamsinclair/jSquash) | AVIF and WebP |
@@ -52,12 +52,12 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the site to `dist/`. It expects to live at `/proteus/` and needs the headers in [`vite.config.ts`](vite.config.ts), or LibreOffice won't start.
+`npm run build` writes the site to `dist/`. The first one takes about six minutes, because it squeezes the engines as small as they go, and after that it's seconds. The result is plain files for any web server. It expects to live at `/proteus/` and needs the headers in [`nginx/`](nginx), or LibreOffice won't start.
 
 ## Tests
 
 ```bash
-npm test               # the PDF tools
+npm test               # the PDF tools, and the web server's headers
 npm run test:browser   # every conversion, in Chrome
 ```
 
@@ -76,6 +76,7 @@ src/images/       photos
 src/ocr/          reading scans
 src/office/       LibreOffice
 src/sw.js         keeps a copy for offline
+nginx/            how it's served
 ```
 
 ## Licence

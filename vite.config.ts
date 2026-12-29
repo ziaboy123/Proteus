@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { engines } from './scripts/versions.mjs';
 import { offline } from './vite.offline.ts';
 
 // The page may only talk to its own site, so a file couldn't be sent anywhere else even by mistake.
@@ -19,15 +20,19 @@ export const officeHeaders = {
 };
 export const headersFor = (url: string) => (url.includes('/engines/office/') ? officeHeaders : headers);
 
+// Cloudflare keeps copies of .bin files but not .wasm ones, so every visitor would be fetching those from the server.
+const assetFileNames = (f: { names: string[] }) => `assets/[name]-[hash][extname]${f.names[0]?.endsWith('.wasm') ? '.bin' : ''}`;
+
 export default defineConfig(({ mode }) => ({
   base: '/proteus/',
+  define: { __ENGINES__: JSON.stringify(engines) },
   plugins: [react(), offline()],
-  worker: { format: 'es' },
+  worker: { format: 'es', rollupOptions: { output: { assetFileNames } } },
   build: {
     outDir: mode === 'test' ? 'test-output/site' : 'dist',
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 4000,
-    rollupOptions: { input: mode === 'test' ? { main: 'index.html', tests: 'tests/page.html' } : 'index.html' },
+    rollupOptions: { input: mode === 'test' ? { main: 'index.html', tests: 'tests/page.html' } : 'index.html', output: { assetFileNames } },
   },
   optimizeDeps: { exclude: ['mupdf', '@jsquash/webp', '@jsquash/avif'] },
   server: { headers: { 'Cross-Origin-Opener-Policy': headers['Cross-Origin-Opener-Policy'], 'Cross-Origin-Embedder-Policy': headers['Cross-Origin-Embedder-Policy'] } },

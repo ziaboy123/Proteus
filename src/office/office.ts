@@ -4,8 +4,8 @@ import type { Report } from '../lib/rpc.ts';
 
 export type OfficeTarget = 'pdf' | 'docx' | 'odt' | 'rtf' | 'txt' | 'xlsx' | 'ods' | 'csv' | 'html' | 'pptx' | 'odp';
 
-const base = `${import.meta.env.BASE_URL}engines/office/`;
-const parts: [string, number][] = [['soffice.wasm', 147_416_331], ['soffice.data', 99_735_918]];
+const base = `${import.meta.env.BASE_URL}${__ENGINES__.office}`;
+const parts = Object.entries(__ENGINES__.officeSizes);
 const total = parts.reduce((n, [, size]) => n + size, 0);
 
 /** Phones don't give a web page enough memory for this, and the page would just crash. */
@@ -34,10 +34,13 @@ async function fetchParts(report: Report) {
 }
 
 async function start(report: Report) {
-  const { WorkerBrowserConverter, createWasmPaths } = await import('@matbee/libreoffice-converter/browser');
+  const { WorkerBrowserConverter } = await import('@matbee/libreoffice-converter/browser');
   await fetchParts(report);
   report('Starting the Office converter');
-  const office = new WorkerBrowserConverter({ ...createWasmPaths(base), browserWorkerJs: `${base}browser.worker.global.js` });
+  const office = new WorkerBrowserConverter({
+    sofficeJs: `${base}soffice.js`, sofficeWasm: `${base}soffice.wasm.bin`, sofficeData: `${base}soffice.data.bin`, sofficeWorkerJs: `${base}soffice.worker.js`,
+    browserWorkerJs: `${base}browser.worker.global.js`,
+  });
   await office.initialize();
   return office;
 }

@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 
 const { headers, headersFor } = await import('../vite.config.ts');
-const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.bin': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 
 export async function serve(site, samples) {
   const missing = new Set(), asked = [];
