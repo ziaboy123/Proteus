@@ -11,7 +11,7 @@ import { serve } from './serve.mjs';
 
 const { SAMPLES = 'tests/files', OUT = 'test-output/files', BROWSER = 'chrome', ONLY = '', SITE = 'test-output/site' } = process.env;
 fs.mkdirSync(OUT, { recursive: true });
-const { server, missing, base } = await serve(SITE, SAMPLES);
+const { server, missing, asked, base } = await serve(SITE, SAMPLES);
 
 const words = { rich: 'Harbour', sheet: 'Cleat', report: 'Harbour', book: 'tide came in', notes: 'north wall', page: 'Hello', scan: 'Harbour', form: 'Member' };
 const pdfText = (b) => { const d = mupdf.Document.openDocument(b, 'a.pdf'); return Array.from({ length: d.countPages() }, (_, i) => d.loadPage(i).toStructuredText('').asText()).join(' '); };
@@ -79,6 +79,7 @@ for (const [title, files, action, want] of jobs.filter(([t]) => t.includes(ONLY)
   }
   if (wrong) { failed.push(title); console.log('FAIL', title, '|', wrong); } else pass++;
 }
+for (const big of ['soffice.wasm.bin', 'soffice.data.bin']) if (asked.filter((url) => url.endsWith(big)).length > 1) { failed.push(big); console.log('FAIL', big, '| it was downloaded more than once'); }
 console.log(`${pass} passed, ${failed.length} failed`);
 if (slow.length) console.log('slow:', slow.join('; '));
 if (missing.size) console.log('missing files asked for:', [...missing].join(' '));

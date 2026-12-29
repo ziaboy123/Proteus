@@ -19,6 +19,8 @@ for (const kind of [engines.office, engines.ocr]) {
   const parent = path.dirname(to(kind)), now = path.basename(kind);
   if (fs.existsSync(parent)) for (const old of fs.readdirSync(parent)) if (old !== now) fs.rmSync(path.join(parent, old), { recursive: true });
 }
+fs.mkdirSync(to(engines.office), { recursive: true });
+fs.copyFileSync(path.join(root, 'src/office/start.js'), to(`${engines.office}start.js`));
 for (const [a, b] of files) {
   if (fs.existsSync(to(b)) && fs.statSync(to(b)).size === fs.statSync(from(a)).size) continue;
   fs.mkdirSync(path.dirname(to(b)), { recursive: true });

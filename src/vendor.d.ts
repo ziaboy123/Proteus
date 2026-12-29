@@ -9,4 +9,4 @@ declare module 'heic-to/csp' {
 }
 
 /** Where the big engines are, and how big. Filled in when the site is built (see scripts/versions.mjs). */
-declare const __ENGINES__: { office: string; ocr: string; officeSizes: Record<string, number> };
+declare const __ENGINES__: { office: string; ocr: string; box: string; officeSizes: Record<string, number> };

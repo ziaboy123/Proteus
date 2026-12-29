@@ -16,20 +16,25 @@ export const canRun = () => {
   return !apple && !(memory && memory < 4);
 };
 
-let ready: Promise<WorkerBrowserConverter> | undefined;
+let ready: Promise<WorkerBrowserConverter> | undefined, quit = new AbortController();
 
-/** Downloads the two big files first, so there's a real percentage to show. The browser keeps them for next time. */
+/** Downloads the two big files first, so there's a real percentage to show. They go in the browser's cache, which is where the
+    converter looks for them (start.js), so they only come down once and they're there next time, even with no internet. */
 async function fetchParts(report: Report) {
+  const { signal } = quit, box = await globalThis.caches?.open(__ENGINES__.box).catch(() => undefined);
   let done = 0;
-  await Promise.all(parts.map(async ([name]) => {
-    const res = await fetch(base + name);
+  await Promise.all(parts.map(async ([name, size]) => {
+    if (await box?.match(base + name, { ignoreVary: true })) { done += size; return; }
+    const res = await fetch(base + name, { signal });
     if (!res.ok || !res.body) throw new Error('OFFICE_DOWNLOAD');
+    const kept = box?.put(base + name, res.clone()).catch(() => { /* no room left: it still works, it just isn't kept */ });
     for (const reader = res.body.getReader(); ; ) {
       const { done: end, value } = await reader.read();
       if (end) break;
       done += value.length;
       report('Fetching the Office converter. This only happens once', Math.min(0.99, done / total));
     }
+    await kept;
   }));
 }
 
@@ -39,16 +44,16 @@ async function start(report: Report) {
   report('Starting the Office converter');
   const office = new WorkerBrowserConverter({
     sofficeJs: `${base}soffice.js`, sofficeWasm: `${base}soffice.wasm.bin`, sofficeData: `${base}soffice.data.bin`, sofficeWorkerJs: `${base}soffice.worker.js`,
-    browserWorkerJs: `${base}browser.worker.global.js`,
+    browserWorkerJs: `${base}start.js`,
   });
   await office.initialize();
   return office;
 }
 
 export async function office(bytes: Uint8Array, name: string, to: OfficeTarget, report: Report, filterOptions?: string): Promise<Uint8Array<ArrayBuffer>> {
-  ready ??= start(report);
+  const mine = ready ??= start(report);
   let engine: WorkerBrowserConverter;
-  try { engine = await ready; } catch (err) { ready = undefined; throw err; }
+  try { engine = await mine; } catch (err) { if (ready === mine) ready = undefined; throw err; }
   report('Changing shape');
   // The name only matters for its ending, so the real one never goes further than it needs to.
   const out = await engine.convert(new Uint8Array(bytes), { outputFormat: to, filterOptions }, `file.${name.split('.').pop()!.toLowerCase()}`);
@@ -59,5 +64,7 @@ export async function office(bytes: Uint8Array, name: string, to: OfficeTarget, 
 export function stopOffice() {
   const old = ready;
   ready = undefined;
+  quit.abort(); // it might still be downloading
+  quit = new AbortController();
   old?.then((engine) => (engine as unknown as { worker: Worker | null }).worker?.terminate(), () => { /* it never started */ });
 }
