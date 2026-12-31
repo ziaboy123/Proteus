@@ -1,4 +1,5 @@
-// Runs every conversion Proteus offers in a real browser, then checks each result with something other than Proteus.
+// Checks that nothing on the page works until someone chooses a file. Then runs every conversion Proteus offers
+// in a real browser, and checks each result with something other than Proteus.
 // OUT is where the results go, BROWSER is chrome or webkit, and ONLY picks the ones with that in their name.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -66,6 +67,40 @@ console.log(`${BROWSER} ${browser.version()}, isolated: ${await page.evaluate(()
 
 let pass = 0;
 const slow = [], notes = [], failed = [];
+
+// ---- The page itself ----
+
+const heading = (p) => p.locator('.title').innerText();
+const walks = {
+  'page: nothing works until someone chooses their own file': async (p) => {
+    const front = await heading(p);
+    const moved = async (after) => { await p.waitForTimeout(1000); return await heading(p) === front && !(await p.locator('.tiles, .actions, .bar').count()) ? '' : `${after} opened "${await heading(p)}"`; };
+    for (const button of await p.locator('.sheet').getByRole('button').all()) {
+      const name = await button.innerText();
+      await button.click();
+      const wrong = await moved(`pressing "${name}"`);
+      if (wrong) return wrong;
+    }
+    const picker = p.locator('input[type=file]');
+    await picker.dispatchEvent('change'); // closed without choosing anything
+    const wrong = await moved('closing the file picker');
+    if (wrong) return wrong;
+    await picker.setInputFiles({ name: 'my notes.txt', mimeType: 'text/plain', buffer: Buffer.from('My own words.') });
+    await p.locator('.tiles').waitFor();
+    return (await p.locator('.picked').innerText()).includes('my notes.txt') ? '' : "it didn't open the file that was chosen";
+  },
+};
+for (const [name, walk] of Object.entries(walks).filter(([t]) => t.includes(ONLY))) {
+  const visit = await browser.newContext({ serviceWorkers: 'block' }), p = await visit.newPage();
+  p.setDefaultTimeout(20000);
+  let wrong;
+  try { await p.goto(`${base}/proteus/`); await p.locator('.title').waitFor(); wrong = await walk(p); } catch (e) { wrong = e.message.split('\n')[0]; }
+  if (wrong) { failed.push(name); console.log('FAIL', name, '|', wrong); } else pass++;
+  await visit.close();
+}
+
+// ---- Every conversion ----
+
 for (const [title, files, action, want] of jobs.filter(([t]) => t.includes(ONLY))) {
   let r;
   try { r = await Promise.race([page.evaluate(([f, a]) => window.go(f, a), [files.map(sample), action]), new Promise((_, no) => setTimeout(() => no(new Error('took over 45 seconds')), 45000))]); } catch (e) { r = { failed: '', why: e.message.slice(0, 200) }; }

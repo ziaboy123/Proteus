@@ -13,7 +13,7 @@ export function offline(): Plugin {
     closeBundle() {
       const all = (fs.readdirSync(out, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(out, f)).isFile()).map((f) => f.split(path.sep).join('/')).sort();
       // The Office and reading engines are big, so they're kept the first time they're used instead. Office's few small files come along now.
-      const files = all.filter((f) => !/^(engines(?!\/office\/[^/]+\/.*\.js$)|samples|tests)\/|sw\.js$|share\.png$|\.map$|\.(gz|br)$|licences\.txt$|vietnamese/.test(f)), h = createHash('sha256');
+      const files = all.filter((f) => !/^(engines(?!\/office\/[^/]+\/.*\.js$)|tests)\/|sw\.js$|share\.png$|\.map$|\.(gz|br)$|licences\.txt$|vietnamese/.test(f)), h = createHash('sha256');
       for (const f of files) h.update(f).update(fs.readFileSync(path.join(out, f)));
       const code = fs.readFileSync(path.resolve(import.meta.dirname, 'src/sw.js'), 'utf8');
       fs.writeFileSync(path.join(out, 'sw.js'), code.replace("'__FILES__'", JSON.stringify(files.map((f) => (f === 'index.html' ? './' : f)))).replace('__PAGE__', h.digest('hex').slice(0, 12)).replace('__ENGINES__', engines.box));

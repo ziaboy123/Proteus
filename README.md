@@ -58,10 +58,10 @@ npm run dev
 
 ```bash
 npm test               # the PDF tools, and the web server's headers
-npm run test:browser   # every conversion, in Chrome
+npm run test:browser   # the page itself and every conversion, in Chrome
 ```
 
-The browser tests take a sample of every file type, convert each one to everything it's offered, then open the results with something other than Proteus to check they hold what they should. They need a Mac, for its picture tools, and Chrome.
+The browser tests first check that nothing on the page works until someone chooses a file. Then they take a sample of every file type, convert each one to everything it's offered, and open the results with something other than Proteus to check they hold what they should. They need a Mac, for its picture tools, and Chrome.
 
 ## Where things are
 

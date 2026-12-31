@@ -71,14 +71,6 @@ export function App() {
     else restart();
   }
 
-  async function sample(file: string, name: string) {
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}samples/${file}`);
-      if (!res.ok) throw new Error('Failed to fetch');
-      await open([new File([await res.blob()], name)]);
-    } catch (err) { setStep({ at: 'failed', why: explain(err, []) }); }
-  }
-
   // ---- Making things ----
 
   async function start(to: Format | Tool, work: (report: Report) => Promise<Made>) {
@@ -193,7 +185,7 @@ export function App() {
         <section ref={sheet} className={`sheet ${over ? 'over' : ''} ${room ? 'room' : ''}`} aria-label="Convert a file">
           <div className="fold" aria-hidden="true" />
           <div className="content">
-            {step.at === 'front' && <Front touch={touch} open={open} sample={sample} />}
+            {step.at === 'front' && <Front touch={touch} open={open} />}
             {step.at === 'opening' && <><h1 className="title" tabIndex={-1}>Opening it</h1><p className="lead">Big files take a moment.</p></>}
             {step.at === 'files' && (
               <>
@@ -248,13 +240,12 @@ const Pick = ({ open, children }: { open: (f: File[]) => void; children: ReactNo
   <label className="main pick">{children}<input type="file" multiple onChange={(e) => { open([...e.target.files!]); e.target.value = ''; }} /></label>
 );
 
-function Front({ touch, open, sample }: { touch: boolean; open: (f: File[]) => void; sample: (file: string, name: string) => void }) {
+function Front({ touch, open }: { touch: boolean; open: (f: File[]) => void }) {
   return (
     <>
       <h1 className="title giant" tabIndex={-1}>{touch ? 'Pick any file.' : 'Drop any file here.'}</h1>
-      <p className="lead">Proteus shows you everything it can turn into. Pick one, and it changes shape.</p>
+      <p className="lead">Then pick what it turns into, like a PDF, a Word document or a JPG.</p>
       <div className="begin"><Pick open={open}>Choose a file</Pick><span>It stays on your device. Nothing gets uploaded.</span></div>
-      <p className="try">No file to hand? Try <button type="button" className="quiet" onClick={() => sample('report.pdf', 'Field trip report.pdf')}>a PDF</button>, <button type="button" className="quiet" onClick={() => sample('photo.heic', 'IMG_2041.heic')}>an iPhone photo</button> or <button type="button" className="quiet" onClick={() => sample('letter.docx', 'Field trip letter.docx')}>a Word document</button>.</p>
     </>
   );
 }
